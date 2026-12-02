@@ -15,9 +15,48 @@ import (
 // takes.
 const MaxMarketsPerRequest = 25
 
-// RulePlayerStatLine is the market rule for over/under one player's stat in
-// one event, the only rule an app can create today.
+// RulePlayerStatLine is the market rule for over one player's stat in one
+// event. An entry names the player, the stat and the line.
 const RulePlayerStatLine = "player_stat_line"
+
+// Spread rules, on basketball and football games. An entry names only the
+// rule and the line: the home team's spread, such as -6.5 (the home team wins
+// by 7 or more) or 4.5 (the home team wins, or loses by 4 or fewer).
+const (
+	// RuleSpread is the full game, overtime included.
+	RuleSpread = "spread"
+	// RuleSpreadFirstHalf is the 1st half.
+	RuleSpreadFirstHalf = "spread_f2"
+	// RuleSpreadSecondHalf is the 2nd half, on basketball only.
+	RuleSpreadSecondHalf = "spread_r3t4"
+	// RuleSpreadQuarter1 is the 1st quarter.
+	RuleSpreadQuarter1 = "spread_r1"
+	// RuleSpreadQuarter2 is the 2nd quarter.
+	RuleSpreadQuarter2 = "spread_r2"
+	// RuleSpreadQuarter3 is the 3rd quarter.
+	RuleSpreadQuarter3 = "spread_r3"
+	// RuleSpreadQuarter4 is the 4th quarter, overtime not included.
+	RuleSpreadQuarter4 = "spread_r4"
+)
+
+// SpreadRules returns the spread rules an app can create, full game first.
+// Which ones an event takes depends on its type and competition: some
+// competitions offer only RuleSpread, and football has no
+// RuleSpreadSecondHalf. Any other comes back rejected with
+// RejectUnsupportedRule.
+func SpreadRules() []string {
+	return []string{RuleSpread, RuleSpreadFirstHalf, RuleSpreadSecondHalf, RuleSpreadQuarter1, RuleSpreadQuarter2, RuleSpreadQuarter3, RuleSpreadQuarter4}
+}
+
+// IsSpreadRule reports whether rule is one of [SpreadRules].
+func IsSpreadRule(rule string) bool {
+	for _, r := range SpreadRules() {
+		if r == rule {
+			return true
+		}
+	}
+	return false
+}
 
 // Statuses of a [CreateMarketResult].
 const (
@@ -58,25 +97,36 @@ func KnownStats() map[string][]string {
 
 // NewMarket is one market to create. It is also the request echoed back in
 // each [CreateMarketResult].
+//
+// A player stat line sets PlayerID, Stat and Line:
+//
+//	stx.NewMarket{PlayerID: "1966", Stat: "POINTS", Line: 27.5}
+//
+// A spread sets Rule and Line only:
+//
+//	stx.NewMarket{Rule: stx.RuleSpread, Line: -6.5}
 type NewMarket struct {
 	// Rule is the market rule. Empty means RulePlayerStatLine.
 	Rule string `json:"rule"`
-	// PlayerID is from [EventsService.Players].
-	PlayerID string `json:"player_id"`
-	// Stat is one of the event's stats, such as "POINTS".
-	Stat string `json:"stat"`
-	// Line is a positive number ending in .5, such as 18.5. Whole and
-	// quarter lines, zero and negatives are rejected (invalid_line).
+	// PlayerID is from [EventsService.Players]. Player stat lines only.
+	PlayerID string `json:"player_id,omitempty"`
+	// Stat is one of the event's stats, such as "POINTS". Player stat lines
+	// only.
+	Stat string `json:"stat,omitempty"`
+	// Line, for a player stat line, is a positive number ending in .5, such
+	// as 18.5. For a spread it is the home team's spread, a number ending in
+	// .5 such as -6.5 or 4.5. Anything else is rejected (invalid_line).
 	Line float64 `json:"line"`
 }
 
 // CreateMarketsOptions tune [MarketsService.Create].
 type CreateMarketsOptions struct {
-	// Validate checks each market against the event's players and stats and
-	// the line rule before sending. Failing markets come back rejected
-	// without a request, and the rest are sent with the event's own stat key.
-	// It reads the event's players, so an app token also needs the events
-	// scope.
+	// Validate checks each market before sending: a player stat line against
+	// the event's players and stats and the line rule, a spread against the
+	// line rule; any other rule is left to the exchange. Failing markets come back rejected without a request, and
+	// the rest are sent with the event's own stat key. When the list has a
+	// player stat line it reads the event's players, so an app token also
+	// needs the events scope.
 	Validate bool
 	// DryRun runs every check on the exchange and creates nothing; a market
 	// that would be created, or one already listed, comes back valid.
@@ -98,12 +148,19 @@ type CreateMarketResult struct {
 	Market NewMarket
 }
 
-// IsValidLine reports whether line is a valid line: positive and ending in .5.
+// IsValidLine reports whether line is a valid player stat line: positive and
+// ending in .5.
 func IsValidLine(line float64) bool {
-	if math.IsNaN(line) || math.IsInf(line, 0) || line <= 0 {
+	return line > 0 && IsValidSpreadLine(line)
+}
+
+// IsValidSpreadLine reports whether line is a valid spread: ending in .5,
+// either sign, such as -6.5 or 4.5. Whole numbers and zero are refused.
+func IsValidSpreadLine(line float64) bool {
+	if math.IsNaN(line) || math.IsInf(line, 0) {
 		return false
 	}
-	return math.Mod(line*2, 2) == 1
+	return math.Abs(math.Mod(line*2, 2)) == 1
 }
 
 // StatsFor returns the stats an event accepts for new markets.
@@ -116,16 +173,20 @@ func (s *EventsService) StatsFor(ctx context.Context, eventID string) ([]EventSt
 }
 
 // Create creates markets on a scheduled event (POST /api/v1/markets), 1 to
-// [MaxMarketsPerRequest] per call. It needs an app token with markets.write,
-// which STX grants, sent from an address on the app's IP allow-list. See
+// [MaxMarketsPerRequest] per call: player stat lines and spreads, mixed
+// freely. It needs an app token with markets.write, which STX grants, sent
+// from an address on the app's IP allow-list. See
 // https://docs.stxapp.io/apps/creating-markets/.
 //
 // It returns one result per market, in order. A rejected market is a result,
 // not an error, and resending is safe: a market already listed comes back
 // MarketExists. A refused request is an error: a 403 without markets.write,
 // [ErrNotFound] for an unknown event, [ErrRejected] for an event that is not
-// open. Where the exchange cannot create markets the error matches
-// [ErrNotAvailable].
+// open (or, when the list has a player stat line, an event without player
+// props or a published roster). Where the exchange cannot create markets the
+// error matches [ErrNotAvailable]; where it cannot create a rule, such as a
+// spread on an exchange that does not offer them yet, that market comes back
+// rejected with RejectUnsupportedRule.
 func (s *MarketsService) Create(ctx context.Context, eventID string, markets []NewMarket, opts *CreateMarketsOptions) ([]CreateMarketResult, error) {
 	if len(markets) < 1 || len(markets) > MaxMarketsPerRequest {
 		return nil, fmt.Errorf("stx: Create takes 1 to %d markets; got %d", MaxMarketsPerRequest, len(markets))
@@ -144,12 +205,27 @@ func (s *MarketsService) Create(ctx context.Context, eventID string, markets []N
 		if m.Rule == "" {
 			m.Rule = RulePlayerStatLine
 		}
+		// NaN and infinity have no JSON form; reject them here so the rest
+		// still go out.
+		if math.IsNaN(m.Line) || math.IsInf(m.Line, 0) {
+			results[i] = &CreateMarketResult{Index: i, Status: MarketRejected, Reason: RejectInvalidLine, Market: m}
+			continue
+		}
 		send = append(send, slot{m, i})
 	}
 	if o.Validate {
-		players, err := s.c.Events.Players(ctx, eventID)
-		if err != nil {
-			return nil, err
+		// The roster is read only for player stat lines, so a list of
+		// spreads works on an event without one.
+		var players *EventPlayers
+		for _, sl := range send {
+			if sl.m.Rule == RulePlayerStatLine {
+				p, err := s.c.Events.Players(ctx, eventID)
+				if err != nil {
+					return nil, err
+				}
+				players = p
+				break
+			}
 		}
 		kept := send[:0]
 		for _, sl := range send {
@@ -235,8 +311,18 @@ func (s *MarketsService) createRefused(ctx context.Context, err error) error {
 }
 
 // checkMarket checks m against the event: m with the event's own stat key,
-// or why it would be rejected.
+// or why it would be rejected. p is nil when no market is a player stat
+// line. A rule this version does not know is left to the exchange.
 func checkMarket(m NewMarket, p *EventPlayers) (NewMarket, string) {
+	if IsSpreadRule(m.Rule) {
+		if !IsValidSpreadLine(m.Line) {
+			return m, RejectInvalidLine
+		}
+		return m, ""
+	}
+	if m.Rule != RulePlayerStatLine {
+		return m, ""
+	}
 	if !IsValidLine(m.Line) {
 		return m, RejectInvalidLine
 	}

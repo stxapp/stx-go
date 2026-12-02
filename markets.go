@@ -96,9 +96,14 @@ type EventStat struct {
 	Name string `json:"name"`
 }
 
-// MarketTypeEventType is the stats one event type offers.
+// MarketTypeEventType is one event type a creatable rule runs on.
 type MarketTypeEventType struct {
-	Sport string      `json:"sport"`
+	Sport string `json:"sport"`
+	// PartnerCreate says whether [MarketsService.Create] takes the rule on
+	// this event type. Nil when the exchange does not say, which means it
+	// does. Use [MarketType.CanCreateOn] rather than reading it.
+	PartnerCreate *bool `json:"partner_create,omitempty"`
+	// Stats are the stats on offer, for a player stat line.
 	Stats []EventStat `json:"stats"`
 }
 
@@ -111,7 +116,7 @@ type MarketType struct {
 	// Fields are the fields an entry takes besides its rule, by wire name.
 	Fields map[string]MarketTypeField
 	// EventTypes are the event types the rule runs on, keyed by event type
-	// such as "NFL", with their stats.
+	// such as "basketball_game", with their stats for a player stat line.
 	EventTypes map[string]MarketTypeEventType
 	// EventTypeNames lists the event types of a rule that cannot be created.
 	EventTypeNames []string
@@ -135,6 +140,15 @@ func (m *MarketType) UnmarshalJSON(data []byte) error {
 		return json.Unmarshal(raw.EventTypes, &m.EventTypes)
 	}
 	return nil
+}
+
+// CanCreateOn reports whether [MarketsService.Create] takes this rule on
+// eventType, such as "basketball_game". A competition can still refuse a
+// rule its event type takes: an event that does not offer a spread window
+// rejects it with RejectUnsupportedRule.
+func (m MarketType) CanCreateOn(eventType string) bool {
+	et, ok := m.EventTypes[eventType]
+	return m.PartnerCreate && ok && (et.PartnerCreate == nil || *et.PartnerCreate)
 }
 
 // MarketTypes are the market rules, keyed by rule such as

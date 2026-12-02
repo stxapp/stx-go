@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-01)
+
+Create spread markets on basketball and football games:
+
+- `Markets.Create` takes spreads alongside player stat lines, in the same call. A spread sets only `Rule` and `Line`, such as `stx.NewMarket{Rule: stx.RuleSpread, Line: -6.5}`, and is sent as `{"rule", "line"}`. The line is the home team's spread and ends in `.5`. See https://docs.stxapp.io/sdks/go/create-markets/#spreads
+- Rules: `stx.RuleSpread` (full game, overtime included), `stx.RuleSpreadFirstHalf`, `stx.RuleSpreadSecondHalf` (basketball only) and `stx.RuleSpreadQuarter1` to `stx.RuleSpreadQuarter4`. `stx.SpreadRules` lists them and `stx.IsSpreadRule` checks one.
+- `stx.IsValidSpreadLine` checks a spread line: `-6.5` and `4.5` pass, `-6` and `0` do not. With `Validate: true` each spread's line is checked before sending, and a list without player stat lines no longer reads the event's players.
+- `MarketType.CanCreateOn(eventType)` says whether `Markets.Create` takes a rule on an event type, from the new `MarketTypeEventType.PartnerCreate`. An exchange that does not create spreads yet answers each one `rejected` with `unsupported_rule`.
+- `NewMarket.PlayerID` and `NewMarket.Stat` are left out of the request when empty.
+- A market whose `Line` is NaN or infinite comes back `rejected` with `invalid_line` without being sent; the other markets in the call still go out.
+
 ## 0.3.1 (2026-11-18)
 
 - Code written for 0.2.x compiles and runs again. `Client.SupportsFillMode`, `stx.FeatureOrdersPostOnly` and `stx.FeatureOrdersFillOrKill` are back, deprecated. `SupportsFillMode` no longer checks anything: it returns true without a request, so send the order and handle an error matching `stx.ErrNotAvailable`. `Client.Capabilities` lists `orders.post_only` and `orders.fill_or_kill` again, always as nil (not known), since the exchange does not publish which fill modes it takes.
