@@ -176,7 +176,7 @@ func (s *EventsService) StatsFor(ctx context.Context, eventID string) ([]EventSt
 // [MaxMarketsPerRequest] per call: player stat lines and spreads, mixed
 // freely. It needs an app token with markets.write, which STX grants, sent
 // from an address on the app's IP allow-list. See
-// https://docs.stxapp.io/apps/creating-markets/.
+// https://docs.stxapp.io/build/creating-markets/.
 //
 // It returns one result per market, in order. A rejected market is a result,
 // not an error, and resending is safe: a market already listed comes back

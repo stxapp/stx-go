@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-17)
+
+- `stx.UserInfoChannel` is deprecated. The `user_info` channel is for the member's own STX app: the exchange refuses the join on API-key and OAuth connections, with a `*stx.ChannelError` matching `stx.ErrUnauthorized` or `stx.ErrInsufficientScope`. An exchange on an earlier release still serves it. For your name and ids use `Account.Me`. See https://docs.stxapp.io/sdks/go/websockets/
+
 ## 0.4.0 (2026-12-01)
 
 Create spread markets on basketball and football games:

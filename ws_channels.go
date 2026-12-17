@@ -250,6 +250,12 @@ func AccountChannel(marketIDs_ ...string) Channel {
 
 // UserInfoChannel sends your profile right after joining, then on every
 // change ("user_updated", a [UserInfo]).
+//
+// Deprecated: the exchange keeps this channel to members' own STX app and
+// refuses the join on API-key and OAuth connections, with a *[ChannelError]
+// matching [ErrUnauthorized] or [ErrInsufficientScope]. An exchange on an
+// earlier release still serves it. For your name and ids use
+// [AccountService.Me].
 func UserInfoChannel() Channel {
 	return accountChannel("user_info", map[string]any{})
 }
