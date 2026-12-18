@@ -192,8 +192,6 @@ type Fill struct {
 	// The amount of contracts (in position) that the trade is closing. Quantity as
 	// a decimal string, exactly as sent by the API.
 	Closing Decimal `json:"closing,omitempty"`
-	// The device associated with this trade.
-	DeviceID string `json:"device_id,omitempty"`
 	// Number of contracts settled when market expired. Quantity as a decimal
 	// string, exactly as sent by the API.
 	ExpiredContracts Decimal `json:"expired_contracts,omitempty"`
@@ -216,8 +214,6 @@ type Fill struct {
 	GrossPnL Decimal `json:"gross_pnl,omitempty"`
 	// Creation time, as UNIX microseconds.
 	InsertedAt int64 `json:"inserted_at,omitempty"`
-	// The IP address associated with this trade
-	IPAddress string `json:"ip_address,omitempty"`
 	// When STX last amended this trade, as UNIX microseconds. Null unless
 	// `amended` is true.
 	LastModifiedAt int64 `json:"last_modified_at,omitempty"`
@@ -880,8 +876,6 @@ type Order struct {
 	ClientOrderID string `json:"client_order_id,omitempty"`
 	// The extended deadline for a delayed order. UNIX microseconds.
 	DelayedUntil int64 `json:"delayed_until,omitempty"`
-	// The device from which this order was placed.
-	DeviceID string `json:"device_id,omitempty"`
 	// The expiration condition for the order. One of: "good_till_start",
 	// "good_till_time".
 	Expiration string `json:"expiration,omitempty"`
@@ -910,8 +904,6 @@ type Order struct {
 	ID string `json:"id,omitempty"`
 	// Creation time, as UNIX microseconds.
 	InsertedAt int64 `json:"inserted_at,omitempty"`
-	// The IP address from which this order was placed.
-	IPAddress string `json:"ip_address,omitempty"`
 	// The market this record relates to.
 	MarketID string `json:"market_id,omitempty"`
 	// Legacy. The odds format (`decimal` or `american`) an order was entered in on

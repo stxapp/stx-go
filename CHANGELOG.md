@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (2026-12-18)
+
+Breaking for anyone reading these fields: orders and fills no longer carry the IP address or device id they were placed from.
+
+- `Order.IPAddress`, `Order.DeviceID`, `Fill.IPAddress` and `Fill.DeviceID` are removed. The exchange stops sending `ip_address` and `device_id` on orders (`Orders.List`, `Orders.All`, `Orders.Get`, `Orders.Place`, `Orders.PlaceBatch`, `stx.OrdersChannel`) and on fills (`Portfolio.Fills`, `Portfolio.AllFills`, `stx.FillsChannel`), and so on `stx.AccountChannel`, which relays both. An exchange that still sends them is read as before; the two fields are ignored.
+- `OrderRequest.DeviceID` stays: an order can still send a device id, and the exchange records it. Orders placed through the SDK are unchanged.
+
 ## 0.4.1 (2026-12-17)
 
 - `stx.UserInfoChannel` is deprecated. The `user_info` channel is for the member's own STX app: the exchange refuses the join on API-key and OAuth connections, with a `*stx.ChannelError` matching `stx.ErrUnauthorized` or `stx.ErrInsufficientScope`. An exchange on an earlier release still serves it. For your name and ids use `Account.Me`. See https://docs.stxapp.io/sdks/go/websockets/
